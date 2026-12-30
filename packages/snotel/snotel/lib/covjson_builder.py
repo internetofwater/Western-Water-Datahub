@@ -79,6 +79,8 @@ class CovjsonBuilder(CovjsonBuilderProtocol):
             for data in datastream.values
             if data.value is not None and data.date
         ]
+        if not values:
+            return None
         times = [
             datetime_from_iso(data.date).astimezone(timezone.utc)
             for data in datastream.values
@@ -139,9 +141,10 @@ class CovjsonBuilder(CovjsonBuilderProtocol):
                 id = datastream.stationElement.elementCode
                 if self.select_properties and id not in self.select_properties:
                     continue
-                parameters[id] = self._generate_parameter(triple, datastream)
-
                 cov = self._generate_coverage(triple, datastream)
+                if cov is None:
+                    continue
+                parameters[id] = self._generate_parameter(triple, datastream)
                 coverages.append(cov)
 
                 assert len(cov.ranges) == 1
