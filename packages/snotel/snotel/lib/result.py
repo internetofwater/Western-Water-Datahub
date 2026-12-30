@@ -89,18 +89,19 @@ class ResultCollection:
 
         with TRACER.start_as_current_span("fetch_all_snotel_metadata"):
             metadata = self._fetch_metadata_for_elements(station_triplets, element_code)
+        bounds = (
+            self._get_earliest_and_latest_date_from_filter(datetime_filter)
+            if datetime_filter
+            else None
+        )
         urls_for_full_data = []
         for station in metadata:
             if not station.data:
                 continue
 
-            earliestDate, latestDate = (
-                (
-                    datetime.max.replace(tzinfo=timezone.utc),
-                    datetime.min.replace(tzinfo=timezone.utc),
-                )
-                if not datetime_filter
-                else self._get_earliest_and_latest_date_from_filter(datetime_filter)
+            earliestDate, latestDate = bounds or (
+                datetime.max.replace(tzinfo=timezone.utc),
+                datetime.min.replace(tzinfo=timezone.utc),
             )
             elements: list[str] = []
             for datastream in station.data:
@@ -123,8 +124,8 @@ class ResultCollection:
                 assert datastream.stationElement.elementCode
                 elements.append(datastream.stationElement.elementCode)
 
-            assert earliestDate < latestDate, (
-                f"{earliestDate} was not before {latestDate}"
+            assert earliestDate <= latestDate, (
+                f"{earliestDate} was after {latestDate}"
             )
             full_results_url = f"https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?beginDate={earliestDate.strftime('%Y-%m-%d %H:%M:%S')}&endDate={latestDate.strftime('%Y-%m-%d %H:%M:%S')}&elements={','.join(elements)}&stationTriplets={station.stationTriplet}"
             urls_for_full_data.append(full_results_url)
@@ -142,6 +143,16 @@ class ResultCollection:
                 for item in datastreams:
                     data = StationDataDTO.model_validate(item)
                     assert data.stationTriplet
+                    # AWDB can return observations beyond the requested dates.
+                    if bounds:
+                        start_date, end_date = bounds
+                        for stream in data.data or []:
+                            stream.values = [
+                                point
+                                for point in stream.values or []
+                                if point.date
+                                and start_date <= datetime_from_iso(point.date) <= end_date
+                            ]
                     stationToData[data.stationTriplet] = data
 
         return stationToData

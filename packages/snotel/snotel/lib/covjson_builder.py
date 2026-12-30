@@ -1,7 +1,8 @@
 # Copyright 2025 Lincoln Institute of Land Policy
 # SPDX-License-Identifier: MIT
 
-from datetime import datetime, timezone
+from datetime import timezone
+from com.datetime import datetime_from_iso
 from typing import Optional, cast
 from com.helpers import EDRFieldsMapping
 from com.protocols.covjson import CovjsonBuilderProtocol
@@ -74,12 +75,12 @@ class CovjsonBuilder(CovjsonBuilderProtocol):
         assert datastream.stationElement.elementCode
 
         values: list[float] = [
-            data.value for data in datastream.values if data.value and data.date
+            data.value for data in datastream.values if data.value is not None and data.date
         ]
         times = [
-            datetime.fromisoformat(data.date).replace(tzinfo=timezone.utc)
+            datetime_from_iso(data.date).astimezone(timezone.utc)
             for data in datastream.values
-            if data.date and data.value
+            if data.date and data.value is not None
         ]
         assert len(values) == len(times)
         longitude, latitude = self.triplesToGeometry[triple]
@@ -129,6 +130,8 @@ class CovjsonBuilder(CovjsonBuilderProtocol):
         for triple, result in self.triplesToData.items():
             assert result.data
             for datastream in result.data:
+                if not datastream.values:
+                    continue
                 assert datastream.stationElement
                 assert datastream.stationElement.elementCode
                 id = datastream.stationElement.elementCode
