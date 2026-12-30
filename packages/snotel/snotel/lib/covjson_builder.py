@@ -75,7 +75,9 @@ class CovjsonBuilder(CovjsonBuilderProtocol):
         assert datastream.stationElement.elementCode
 
         values: list[float] = [
-            data.value for data in datastream.values if data.value is not None and data.date
+            data.value
+            for data in datastream.values
+            if data.value is not None and data.date
         ]
         times = [
             datetime_from_iso(data.date).astimezone(timezone.utc)

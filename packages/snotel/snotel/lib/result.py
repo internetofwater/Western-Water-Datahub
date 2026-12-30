@@ -124,9 +124,7 @@ class ResultCollection:
                 assert datastream.stationElement.elementCode
                 elements.append(datastream.stationElement.elementCode)
 
-            assert earliestDate <= latestDate, (
-                f"{earliestDate} was after {latestDate}"
-            )
+            assert earliestDate <= latestDate, f"{earliestDate} was after {latestDate}"
             full_results_url = f"https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data?beginDate={earliestDate.strftime('%Y-%m-%d %H:%M:%S')}&endDate={latestDate.strftime('%Y-%m-%d %H:%M:%S')}&elements={','.join(elements)}&stationTriplets={station.stationTriplet}"
             urls_for_full_data.append(full_results_url)
 
@@ -151,7 +149,9 @@ class ResultCollection:
                                 point
                                 for point in stream.values or []
                                 if point.date
-                                and start_date <= datetime_from_iso(point.date) <= end_date
+                                and start_date
+                                <= datetime_from_iso(point.date)
+                                <= end_date
                             ]
                     stationToData[data.stationTriplet] = data
 
